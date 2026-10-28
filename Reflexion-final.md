@@ -1,6 +1,6 @@
 # Reflexión final
 
-Respondo las seis preguntas con lo que pasó en este taller y con lo que implica para el proyecto del curso, **Wheels Sabana**: la plataforma de movilidad universitaria con frontend en React, backend en Node/Express, MongoDB y Redis, autenticación con JWT y correo `@unisabana.edu.co`, y servicios externos (Google Distance Matrix y un proveedor de correo).
+Respondo las seis preguntas con lo que pasó en este taller y con lo que implica para el **Proyecto 3 del curso**, que exige este mismo pipeline (contenerización, integración continua, arquitectura verificada, DevSecOps y despliegue continuo) sobre el sistema de cada equipo.
 
 ## 1. ¿Qué diferencia hay entre un hallazgo de SAST, uno de SCA y uno del escaneo de la imagen?
 
@@ -15,11 +15,11 @@ La diferencia es **de quién es el código** y **en qué capa** está el problem
 
 Un SAST no puede saber que una librería tiene un CVE, porque no analiza el código de terceros, y un SCA no puede saber que mi propio código desactiva CSRF. El ejercicio 1 muestra que SCA y escaneo de imagen se solapan en las librerías Java, pero no son lo mismo: el escaneo de imagen ve lo que **realmente se ejecuta**. Si una librería entrara a la imagen por otro camino (un `COPY` de un `.jar`, un paquete instalado con `apt`), SCA no la vería y la imagen sí.
 
-**En Wheels Sabana:**
+**En el proyecto del curso** cada tipo de hallazgo aparece en un lugar distinto:
 
-- **SAST:** una consulta de Mongoose armada con un objeto que viene directo de `req.body` (inyección NoSQL, por ejemplo `{"email": {"$ne": null}}` en el login). También un `jwt.verify` sin fijar `algorithms`, o un secreto de JWT con un valor por defecto en el código. CodeQL tiene consultas para JavaScript que detectan los dos primeros.
-- **SCA:** el `package.json` del backend declara `"resend": "*"`, es decir, *cualquier versión*. Es un riesgo de cadena de suministro: el próximo `npm install` puede traer una versión mayor con cambios incompatibles o, en el peor caso, una versión comprometida. También `multer` 1.x, que ha tenido CVE de denegación de servicio corregidos en 2.x, y `jsonwebtoken` y `axios`, que han tenido vulnerabilidades históricas. `npm audit` o `trivy fs` sobre `package-lock.json` lo detectarían.
-- **Imagen:** los `Dockerfile` del backend y del frontend usan `FROM node:18`, una imagen con Debian completo y cientos de paquetes, sin versión fija de parche. Node 18 además ya terminó su soporte, así que sus CVE nuevos no se corrigen. Cambiar a `node:22-alpine` o a una imagen *distroless* reduce mucho la superficie.
+- **SAST:** una consulta armada concatenando texto que llega del usuario (inyección SQL o NoSQL), la protección CSRF desactivada en una aplicación que sí usa cookies de sesión, o un secreto con valor por defecto escrito en el código. Lo corrige el equipo cambiando su propio código.
+- **SCA:** una dependencia declarada sin versión fija (un rango abierto en `package.json` o una versión que nadie actualiza en el `pom.xml`). Cada instalación puede traer una versión distinta, con CVE nuevos o, en el peor caso, una versión comprometida. Se corrige fijando versiones, con un archivo de bloqueo y con Dependabot.
+- **Imagen:** una imagen base grande o sin versión fija (`FROM node`, `FROM openjdk`), o de un runtime que ya no tiene soporte. Trae cientos de paquetes del sistema que la aplicación no usa, y sus CVE ya no se corrigen. Se corrige con una base con versión fija y mínima (Alpine o *distroless*), como hace el `Dockerfile` de este taller.
 
 ## 2. ¿Por qué Gitleaks revisa todo el historial y no solo los archivos actuales?
 
@@ -31,7 +31,7 @@ La consecuencia práctica: cuando se filtra un secreto, borrar la línea no sirv
 
 También aprendí que la detección es heurística: mi primera llave hexadecimal no se detectó porque su entropía quedó por debajo de 3.5. Gitleaks es una red de seguridad, no un permiso para poner secretos en el código.
 
-**En Wheels Sabana** hay al menos cuatro secretos: el secreto de firma de JWT, la llave de Google Distance Matrix, la llave del proveedor de correo y la cadena de conexión de MongoDB, además de las variables configuradas en Render y Vercel. El riesgo más concreto es el secreto de JWT: si se filtra, cualquiera puede **fabricar tokens válidos de cualquier usuario**, lo que equivale a suplantación total. El pipeline del proyecto debería correr Gitleaks sobre todo el historial desde el primer día, y conviene revisar si algún `.env` o `backend.log` se llegó a subir alguna vez.
+**En el proyecto del curso** los secretos típicos son la clave de la base de datos, las claves de los usuarios o el secreto con el que se firman los tokens de sesión, y las llaves de servicios externos. El más delicado es el secreto de firma de tokens: si se filtra, cualquiera puede **fabricar tokens válidos de cualquier usuario**, es decir, suplantación total. Por eso el pipeline del proyecto debe correr Gitleaks sobre todo el historial desde el primer commit, y conviene revisar una vez si algún `.env` o archivo de log se subió por error en el pasado.
 
 ## 3. ¿Por qué el umbral de la imagen es menos estricto que el de las dependencias? ¿Lo endurecerían?
 
@@ -44,12 +44,12 @@ La razón es el **control que tenemos sobre cada cosa**. Las dependencias las el
 
 Las dos tienen **"con corrección"** por la misma lógica: un gate que falla por algo sin solución disponible solo enseña al equipo a ignorarlo.
 
-**¿Lo endurecería?** Sí, en dos pasos y en Wheels Sabana más que aquí:
+**¿Lo endurecería?** Sí, en dos pasos:
 
 1. **Reducir la superficie antes de endurecer el umbral.** Con una imagen *distroless* o Alpine quedan pocos paquetes del sistema y desaparece la mayoría de los HIGH. Ahí ya se puede subir el umbral de la imagen a HIGH sin bloquear despliegues por paquetes ajenos.
 2. **Que el escaneo no dependa del momento de construir.** Con el SBOM de cada imagen y `trivy sbom` en un workflow programado se detectan CVE publicados **después** de desplegar, sin reconstruir. Eso aporta más que un umbral más estricto en el momento del build.
 
-En Wheels Sabana tiene más sentido todavía, porque guarda datos personales (correo institucional, ubicaciones de recogida, viajes) y está expuesta a Internet en Render. Este servicio de reservas, en cambio, solo corre en la red del equipo.
+En el proyecto del curso lo endurecería más que aquí si el sistema guarda datos personales o queda expuesto a Internet. Este servicio de reservas, en cambio, solo corre en la red del equipo.
 
 ## 4. ¿Qué riesgo introduce el runner autohospedado y cómo lo mitigaron?
 
@@ -70,7 +70,7 @@ Mitigaciones que quedaron aplicadas:
 
 Riesgo que **acepto** y anoto: el usuario del runner pertenece al grupo `docker`, que equivale a root dentro de WSL. Para un taller es razonable; en un servidor real usaría Docker *rootless*, un runner efímero (`--ephemeral`, uno nuevo por job) y una máquina dedicada solo a desplegar.
 
-**En Wheels Sabana**, que se despliega en Render y Vercel, no hace falta un runner propio: el riesgo desaparece usando sus integraciones o un *deploy hook* llamado desde un job en `ubuntu-latest`, con la URL del hook como secreto del environment.
+**En el proyecto del curso**, si se despliega en la nube en lugar de en una máquina del equipo, no hace falta un runner propio y el riesgo desaparece: el despliegue se hace desde un job en `ubuntu-latest`, con las credenciales de la nube como secretos del environment, y se documenta la decisión en un ADR como ADR-002.
 
 ## 5. ¿Qué tendrían que cambiar para pasar de despliegue continuo a entrega continua?
 
@@ -80,7 +80,7 @@ Casi nada del código; es una **decisión de proceso** que GitHub ya soporta:
 2. Opcionalmente, crear un environment **`pruebas`** sin aprobación, donde se despliegue y se ejecute la prueba de carga automáticamente, y dejar `produccion` con aprobación. Así cada cambio queda **listo y verificado** para producción, y una persona decide **cuándo** desplegarlo.
 3. Ajustar la regla de qué se promueve a producción: solo los tags `vX.Y.Z`, y que `main` vaya solo a `pruebas`.
 
-Lo importante es que **no se elimina ninguna verificación**: la imagen sigue construida, escaneada, firmada y probada. Lo único que cambia es quién aprieta el botón final. Para Wheels Sabana tiene sentido la entrega continua cerca de entregas o de semanas con mucho uso: un despliegue a mitad de un viaje en curso puede romper una reserva, así que conviene elegir el momento.
+Lo importante es que **no se elimina ninguna verificación**: la imagen sigue construida, escaneada, firmada y probada. Lo único que cambia es quién aprieta el botón final. En el proyecto del curso la entrega continua tiene sentido cerca de una demostración o de una entrega: conviene elegir el momento del despliegue en lugar de que cualquier merge cambie el sistema justo antes de presentarlo.
 
 Las métricas DORA lo reflejarían: aumentaría el **tiempo de espera de los cambios**, porque incluye el tiempo que el despliegue espera la aprobación.
 
@@ -101,4 +101,4 @@ El escaneo responde "¿esta imagen tiene vulnerabilidades conocidas?" y la firma
 - **Cada control ve una sola cosa.** El ejercicio 5 pasó las pruebas, la arquitectura y los cuatro controles de seguridad, y solo lo detuvo la prueba de carga contra el entorno real. El ejercicio 7 pasó todo hasta que escribí la regla que faltaba. El pipeline solo protege lo que alguien convirtió en prueba.
 - **Verificar la versión, no solo el estado.** La reversión "a `1.1.0`" terminó en verde y no volvió a la versión que yo creía. Sin `/actuator/info` y sin leer el log, la habría dado por buena.
 - **Los umbrales viven en el repositorio.** Nunca tuve que relajar uno para avanzar. Cuando algo falló, la respuesta fue entender y corregir la causa (borrar la rama con el secreto, esperar la caché de Trivy), no bajar el umbral.
-- **Para Wheels Sabana**, las tres acciones más valiosas serían: fijar las versiones de las dependencias (`"resend": "*"`) y activar Dependabot; mover todos los secretos a variables de entorno y correr Gitleaks sobre el historial; y escribir como prueba la regla de arquitectura más importante, por ejemplo que las rutas de Express no accedan directamente a los modelos de Mongoose sino a través de los servicios, con `dependency-cruiser`.
+- **Para el proyecto del curso**, las tres acciones más valiosas serían: fijar las versiones de las dependencias y de la imagen base y activar Dependabot; sacar todos los secretos a variables de entorno y correr Gitleaks sobre todo el historial; y escribir como prueba automática (ArchUnit, import-linter o dependency-cruiser) la regla más importante del ADR de arquitectura, para que deje de depender solo de la revisión humana.
