@@ -32,7 +32,7 @@ El sistema es una API REST de reservas de salas de estudio (Java 21, Spring Boot
 | Tag `v1.1.0` publicado y desplegado | ✅ | [Despliegue](Despliegue#versi%C3%B3n-110) |
 | Reversión automática y manual con la prueba de humo en verde | ✅ | [Reversión](Reversion) |
 | Firma, SBOM, ejercicios 6 y 7 y métricas DORA (opcional) | ✅ | [Cadena de suministro y desempeño](Cadena-de-suministro-y-desempeno) |
-| Reflexión final | ✅ | [Reflexión final](Reflexion-final) |
+| Reflexión final (conectada con AsisTec) | ✅ | [Reflexión final](Reflexion-final) |
 
 ## Páginas
 

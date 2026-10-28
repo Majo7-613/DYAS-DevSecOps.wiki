@@ -1,6 +1,6 @@
 # Reflexión final
 
-Respondo las seis preguntas con lo que pasó en este taller y con lo que implica para el **Proyecto 3 del curso**, que exige este mismo pipeline (contenerización, integración continua, arquitectura verificada, DevSecOps y despliegue continuo) sobre el sistema de cada equipo.
+Respondo las seis preguntas con lo que pasó en este taller y con lo que implica para nuestro proyecto del curso, **AsisTec** ([amyjeanine/soporte-tecnico-corte2](https://github.com/amyjeanine/soporte-tecnico-corte2)): el sistema de soporte técnico en aulas donde el docente escanea un QR y la solicitud se asigna al técnico más cercano de su sede. El backend es Node.js con arquitectura hexagonal (Express, Socket.IO, SQLite, JWT) y el cliente es una app Expo. Para no hablar en abstracto, ejecuté sobre una copia local de AsisTec los mismos controles de este taller (Gitleaks y Trivy) y revisé su código con los criterios del pipeline. Los hallazgos están en la sección [AsisTec frente a los controles del taller](#asistec-frente-a-los-controles-del-taller).
 
 ## 1. ¿Qué diferencia hay entre un hallazgo de SAST, uno de SCA y uno del escaneo de la imagen?
 
@@ -15,11 +15,11 @@ La diferencia es **de quién es el código** y **en qué capa** está el problem
 
 Un SAST no puede saber que una librería tiene un CVE, porque no analiza el código de terceros, y un SCA no puede saber que mi propio código desactiva CSRF. El ejercicio 1 muestra que SCA y escaneo de imagen se solapan en las librerías Java, pero no son lo mismo: el escaneo de imagen ve lo que **realmente se ejecuta**. Si una librería entrara a la imagen por otro camino (un `COPY` de un `.jar`, un paquete instalado con `apt`), SCA no la vería y la imagen sí.
 
-**En el proyecto del curso** cada tipo de hallazgo aparece en un lugar distinto:
+**En AsisTec** encontré un ejemplo real de cada uno:
 
-- **SAST:** una consulta armada concatenando texto que llega del usuario (inyección SQL o NoSQL), la protección CSRF desactivada en una aplicación que sí usa cookies de sesión, o un secreto con valor por defecto escrito en el código. Lo corrige el equipo cambiando su propio código.
-- **SCA:** una dependencia declarada sin versión fija (un rango abierto en `package.json` o una versión que nadie actualiza en el `pom.xml`). Cada instalación puede traer una versión distinta, con CVE nuevos o, en el peor caso, una versión comprometida. Se corrige fijando versiones, con un archivo de bloqueo y con Dependabot.
-- **Imagen:** una imagen base grande o sin versión fija (`FROM node`, `FROM openjdk`), o de un runtime que ya no tiene soporte. Trae cientos de paquetes del sistema que la aplicación no usa, y sus CVE ya no se corrigen. Se corrige con una base con versión fija y mínima (Alpine o *distroless*), como hace el `Dockerfile` de este taller.
+- **SAST:** `backend/src/server.js` arranca con `secretoJwt: process.env.JWT_SECRET || 'secreto-de-desarrollo'` (y `config/contenedor.js` tiene el mismo valor por defecto). Si alguien inicia el backend con `npm start` sin definir `JWT_SECRET`, los tokens quedan firmados con un secreto que **cualquiera puede leer en el repositorio**, y entonces cualquiera puede fabricar un token de ADMIN. Es una credencial escrita en el código, el tipo de hallazgo que busca un SAST como CodeQL. Docker Compose sí lo previene (`JWT_SECRET: ${JWT_SECRET:?...}` detiene el arranque), pero el código debería hacer lo mismo: fallar si falta el secreto, sin valor por defecto, como hace `application.properties` en este taller.
+- **SCA:** Trivy sobre `backend/package-lock.json` encontró **`body-parser 1.20.8`, CVE-2026-111181 (HIGH, denegación de servicio), corregido en 1.20.9**. Nadie lo declaró: llega como dependencia transitiva de Express. Con el umbral de este taller (HIGH o CRITICAL con corrección), el job de SCA de AsisTec **fallaría hoy**. Se corrige actualizando Express o el lockfile (`npm update body-parser`), y Dependabot lo habría propuesto solo.
+- **Imagen:** el `Dockerfile` usa `node:22.22-bookworm-slim`. Lo que escanearía Trivy ahí no son las librerías npm (eso ya lo cubre SCA) sino los paquetes de Debian *bookworm* **y el propio binario de Node.js**, que viene en la imagen base. Un CVE de Node (por ejemplo en su servidor HTTP) no aparece en `package-lock.json`, pero sí en la imagen. Es el ejemplo más claro de por qué los dos controles no son lo mismo.
 
 ## 2. ¿Por qué Gitleaks revisa todo el historial y no solo los archivos actuales?
 
@@ -31,7 +31,19 @@ La consecuencia práctica: cuando se filtra un secreto, borrar la línea no sirv
 
 También aprendí que la detección es heurística: mi primera llave hexadecimal no se detectó porque su entropía quedó por debajo de 3.5. Gitleaks es una red de seguridad, no un permiso para poner secretos en el código.
 
-**En el proyecto del curso** los secretos típicos son la clave de la base de datos, las claves de los usuarios o el secreto con el que se firman los tokens de sesión, y las llaves de servicios externos. El más delicado es el secreto de firma de tokens: si se filtra, cualquiera puede **fabricar tokens válidos de cualquier usuario**, es decir, suplantación total. Por eso el pipeline del proyecto debe correr Gitleaks sobre todo el historial desde el primer commit, y conviene revisar una vez si algún `.env` o archivo de log se subió por error en el pasado.
+**En AsisTec** ejecuté Gitleaks sobre el historial completo (4 commits) y encontró **44 hallazgos `jwt`**, todos en el commit inicial `e48bf46`:
+
+| Archivo | Hallazgos |
+|---|---|
+| `perf/resultados/*-resumen.json` (6 archivos de k6) | 42 |
+| `docs/evidencias/reporte-pruebas.html` | 2 |
+
+Son tokens de sesión reales de las cuentas de prueba, **incluido el rol ADMIN**. Quedaron guardados porque el resumen que exporta k6 incluye los datos del `setup()`, donde se inicia sesión. Revisé su fecha de expiración: vencieron entre el 23 y el 27 de septiembre de 2026 (duran 8 horas), así que hoy no sirven para entrar. Aun así, el pipeline de AsisTec **fallaría en el job de secretos**, y hay dos decisiones que tomar y registrar:
+
+1. **Si el backend de las pruebas de carga corría con el secreto por defecto** (`'secreto-de-desarrollo'`, ver la pregunta 1), el problema no son esos tokens vencidos, sino que el secreto con el que se firmaron es público. Cualquiera podría fabricar tokens nuevos sin vencer. La corrección es quitar el valor por defecto y usar un secreto aleatorio por entorno.
+2. **Los tokens vencidos** se pueden registrar como riesgo aceptado (con la fecha de expiración como justificación) en un `docs/seguridad.md` de AsisTec, o limpiar los reportes antes de guardarlos (que `perf/correr.sh` quite los tokens del resumen de k6).
+
+Y hay un caso que Gitleaks **no** detectó, igual que mi primera llave del ejercicio 2: `backend/src/config/datosIniciales.js` crea los usuarios de prueba con claves como `admin123` y `docente123`. Tienen tan poca entropía que la regla genérica no las marca, pero si esos datos iniciales se cargan en un despliegue real, cualquiera que lea el repositorio entra como coordinador. Los datos de demostración no deberían cargarse fuera del entorno local, o sus claves deberían llegar por variables de entorno.
 
 ## 3. ¿Por qué el umbral de la imagen es menos estricto que el de las dependencias? ¿Lo endurecerían?
 
@@ -49,7 +61,7 @@ Las dos tienen **"con corrección"** por la misma lógica: un gate que falla por
 1. **Reducir la superficie antes de endurecer el umbral.** Con una imagen *distroless* o Alpine quedan pocos paquetes del sistema y desaparece la mayoría de los HIGH. Ahí ya se puede subir el umbral de la imagen a HIGH sin bloquear despliegues por paquetes ajenos.
 2. **Que el escaneo no dependa del momento de construir.** Con el SBOM de cada imagen y `trivy sbom` en un workflow programado se detectan CVE publicados **después** de desplegar, sin reconstruir. Eso aporta más que un umbral más estricto en el momento del build.
 
-En el proyecto del curso lo endurecería más que aquí si el sistema guarda datos personales o queda expuesto a Internet. Este servicio de reservas, en cambio, solo corre en la red del equipo.
+En AsisTec lo endurecería más que aquí, porque guarda datos personales (nombre y correo institucional de docentes y estudiantes, y en qué salón y a qué hora pide ayuda cada uno) y, a diferencia de este servicio de reservas, la app Expo está pensada para usarse desde el celular, así que el backend tendría que quedar accesible desde la red de la universidad. Su punto de partida es bueno: el `Dockerfile` ya usa una imagen *slim* con versión fija (`node:22.22-bookworm-slim`), multi-etapa, sin dependencias de desarrollo, con el usuario `node` sin privilegios y con `HEALTHCHECK`. El siguiente paso sería una imagen *distroless* de Node, que no trae shell ni gestor de paquetes, y un umbral HIGH para la imagen.
 
 ## 4. ¿Qué riesgo introduce el runner autohospedado y cómo lo mitigaron?
 
@@ -70,7 +82,7 @@ Mitigaciones que quedaron aplicadas:
 
 Riesgo que **acepto** y anoto: el usuario del runner pertenece al grupo `docker`, que equivale a root dentro de WSL. Para un taller es razonable; en un servidor real usaría Docker *rootless*, un runner efímero (`--ephemeral`, uno nuevo por job) y una máquina dedicada solo a desplegar.
 
-**En el proyecto del curso**, si se despliega en la nube en lugar de en una máquina del equipo, no hace falta un runner propio y el riesgo desaparece: el despliegue se hace desde un job en `ubuntu-latest`, con las credenciales de la nube como secretos del environment, y se documenta la decisión en un ADR como ADR-002.
+**En AsisTec** el riesgo es mayor que aquí, porque el repositorio es público y tiene cuatro integrantes: más personas con permiso de escritura significa más cuentas que, si se comprometen, pueden cambiar un workflow. Si desplegamos en la máquina de un integrante, aplicaría las mismas mitigaciones y además: el ruleset de `main` con aprobación de **otra persona** (algo que yo no pude aprovechar por ser la única integrante de este taller), los jobs del runner solo en `main` y en tags, y el environment con *Required reviewers*. Otra opción es desplegar en la nube desde un job en `ubuntu-latest`, sin runner propio, y documentarlo en un ADR (ya tenemos ADR-001 a ADR-007; sería el ADR-008).
 
 ## 5. ¿Qué tendrían que cambiar para pasar de despliegue continuo a entrega continua?
 
@@ -80,7 +92,7 @@ Casi nada del código; es una **decisión de proceso** que GitHub ya soporta:
 2. Opcionalmente, crear un environment **`pruebas`** sin aprobación, donde se despliegue y se ejecute la prueba de carga automáticamente, y dejar `produccion` con aprobación. Así cada cambio queda **listo y verificado** para producción, y una persona decide **cuándo** desplegarlo.
 3. Ajustar la regla de qué se promueve a producción: solo los tags `vX.Y.Z`, y que `main` vaya solo a `pruebas`.
 
-Lo importante es que **no se elimina ninguna verificación**: la imagen sigue construida, escaneada, firmada y probada. Lo único que cambia es quién aprieta el botón final. En el proyecto del curso la entrega continua tiene sentido cerca de una demostración o de una entrega: conviene elegir el momento del despliegue en lugar de que cualquier merge cambie el sistema justo antes de presentarlo.
+Lo importante es que **no se elimina ninguna verificación**: la imagen sigue construida, escaneada, firmada y probada. Lo único que cambia es quién aprieta el botón final. En AsisTec la entrega continua tiene una razón de negocio concreta: el sistema se usa **durante las clases**, y un despliegue reinicia el contenedor, lo que corta las conexiones de Socket.IO. El técnico deja de recibir solicitudes nuevas y el docente deja de ver "Técnico en camino" hasta que la app se reconecta. Desplegar con aprobación permite elegir el momento: entre franjas de clase o en la noche, nunca durante el pico de inicio de clases que medimos con k6 (escenario `pico`).
 
 Las métricas DORA lo reflejarían: aumentaría el **tiempo de espera de los cambios**, porque incluye el tiempo que el despliegue espera la aprobación.
 
@@ -95,10 +107,45 @@ Lo comprobé de dos formas. En el ejercicio 6 subí a GHCR una imagen `sha-manua
 
 El escaneo responde "¿esta imagen tiene vulnerabilidades conocidas?" y la firma responde "¿esta imagen es la que construyó mi pipeline?". Son preguntas distintas y hacen falta las dos.
 
+## AsisTec frente a los controles del taller
+
+Resumen de lo que pasaría si a AsisTec le pusiéramos hoy el pipeline de este taller. Los resultados de Gitleaks y Trivy son de ejecuciones reales sobre una copia local del repositorio (commit `9f8d821`); lo demás sale de leer el código.
+
+| Etapa del pipeline | AsisTec hoy | ¿Pasaría? | Qué haría falta |
+|---|---|---|---|
+| Construcción y pruebas | 208 unitarias, 69 de integración, 7 de punta a punta; umbral de cobertura en `package.json` (85 % líneas, 75 % ramas) | ✅ | Correrlas en GitHub Actions: hoy el repositorio **no tiene `.github/workflows/`**, todo se ejecuta a mano |
+| Regla de arquitectura | `tests/unit/arquitectura.test.js` prohíbe a `domain` y `application` importar `express`, `socket.io`, `node:sqlite`, `jsonwebtoken`, `cors`, `qrcode`, `/adapters/` y `/config/` | ✅ | Ver el hueco de abajo |
+| SAST | ESLint con `eslint-plugin-security`: 0 hallazgos | ⚠️ | Agregar CodeQL; el secreto por defecto de `server.js` es justo lo que busca |
+| SCA | `npm audit` se corre a mano en `npm run escaneo` | ❌ | `body-parser 1.20.8` (HIGH con corrección) haría fallar el gate |
+| Secretos | Sin control | ❌ | 44 tokens JWT en el historial (vencidos); quitar el secreto por defecto |
+| Imagen | `Dockerfile` multi-etapa, versión fija, usuario sin privilegios, `HEALTHCHECK` | ✅ probable | Escanearla con Trivy en el pipeline (no la escaneé) |
+| SLO | Definido antes de medir: p95 crear ≤ 500 ms y p95 cola ≤ 300 ms, en `docs/pruebas.md` | ✅ | Pasarlo a `thresholds` de k6 para que **detenga** el pipeline, y ejecutarlo contra el entorno desplegado |
+| Despliegue y reversión | `docker compose up` local | — | Imagen versionada en GHCR, despliegue automático, prueba de humo y reversión |
+
+### El mismo hueco que el ejercicio 7
+
+La prueba de arquitectura de AsisTec busca `require('...')` con una expresión regular y lo compara con una lista de módulos prohibidos. Le pasa exactamente lo que al `ArquitecturaTest` de este taller antes de la regla 5:
+
+- **Node 22 trae `fetch` global.** Un caso de uso podría llamar a un servicio externo con `fetch(...)` sin escribir ningún `require`, y la prueba seguiría en verde.
+- **La lista no incluye `node:http`, `node:https`, `node:net` ni `node:fs`.** El dominio podría abrir conexiones o leer archivos sin romper ninguna regla.
+- **Solo reconoce `require`.** Un `import()` dinámico no lo detectaría.
+
+La regla que agregaría es la misma idea de `dominioNoAccedeARedNiBaseDeDatos`: prohibir en `domain` y `application` los módulos `node:` de red, archivos y base de datos, y cualquier uso del identificador `fetch`. Mejor aún si se hace con `dependency-cruiser`, que analiza el grafo de dependencias real en lugar de buscar texto.
+
+### Reversión con SQLite
+
+En este taller la reversión funciona porque la imagen cambia y los datos quedan en el volumen de PostgreSQL. AsisTec también guarda los datos en un volumen (`datos-soporte`, con SQLite), así que el mismo mecanismo aplica. Pero hay que tener una precaución: si una versión nueva **cambia el esquema** de la base de datos y después se revierte, la versión anterior se encuentra con un esquema que no conoce. Para que la reversión sea segura, los cambios de esquema tienen que ser compatibles hacia atrás (agregar columnas, no renombrarlas ni borrarlas), o la reversión debe incluir restaurar una copia de la base.
+
 ## Lo que me llevo
 
 - **Un control que no se probó en rojo no está demostrado.** Los cuatro PRs bloqueados mostraron que los controles detienen el pipeline. Y el primer intento del ejercicio 2, que **no** se bloqueó, me enseñó más sobre Gitleaks que todos los que sí fallaron.
 - **Cada control ve una sola cosa.** El ejercicio 5 pasó las pruebas, la arquitectura y los cuatro controles de seguridad, y solo lo detuvo la prueba de carga contra el entorno real. El ejercicio 7 pasó todo hasta que escribí la regla que faltaba. El pipeline solo protege lo que alguien convirtió en prueba.
 - **Verificar la versión, no solo el estado.** La reversión "a `1.1.0`" terminó en verde y no volvió a la versión que yo creía. Sin `/actuator/info` y sin leer el log, la habría dado por buena.
 - **Los umbrales viven en el repositorio.** Nunca tuve que relajar uno para avanzar. Cuando algo falló, la respuesta fue entender y corregir la causa (borrar la rama con el secreto, esperar la caché de Trivy), no bajar el umbral.
-- **Para el proyecto del curso**, las tres acciones más valiosas serían: fijar las versiones de las dependencias y de la imagen base y activar Dependabot; sacar todos los secretos a variables de entorno y correr Gitleaks sobre todo el historial; y escribir como prueba automática (ArchUnit, import-linter o dependency-cruiser) la regla más importante del ADR de arquitectura, para que deje de depender solo de la revisión humana.
+- **Para AsisTec**, en orden:
+  1. Crear el pipeline en GitHub Actions con los jobs que ya existen a mano (pruebas, cobertura, `arquitectura.test.js`, escaneo) y protegerlo con un ruleset que exija la aprobación de otro integrante.
+  2. Quitar el secreto JWT por defecto, actualizar `body-parser` y agregar Gitleaks, Trivy y Dependabot para npm.
+  3. Cerrar el hueco de la prueba de arquitectura (`fetch` y módulos `node:` de red).
+  4. Convertir el SLO que ya definimos en `thresholds` de k6 que detengan el despliegue.
+
+  Mucho de lo que pide el Proyecto 3 ya lo hicimos en el Corte 2; lo que falta es que esas verificaciones **corran solas y detengan el pipeline**, en lugar de depender de que alguien se acuerde de ejecutarlas.
