@@ -31,7 +31,7 @@ El sistema es una API REST de reservas de salas de estudio (Java 21, Spring Boot
 | Imagen en GHCR con versión y SHA, runner, environment, despliegue en verde | ✅ | [Despliegue](Despliegue) |
 | Tag `v1.1.0` publicado y desplegado | ✅ | [Despliegue](Despliegue#versi%C3%B3n-110) |
 | Reversión automática y manual con la prueba de humo en verde | ✅ | [Reversión](Reversion) |
-| Firma, SBOM, ejercicio 7 y métricas DORA (opcional) | ✅ | [Cadena de suministro y desempeño](Cadena-de-suministro-y-desempeno) |
+| Firma, SBOM, ejercicios 6 y 7 y métricas DORA (opcional) | ✅ | [Cadena de suministro y desempeño](Cadena-de-suministro-y-desempeno) |
 | Reflexión final | ✅ | [Reflexión final](Reflexion-final) |
 
 ## Páginas

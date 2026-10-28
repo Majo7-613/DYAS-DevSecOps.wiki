@@ -39,6 +39,37 @@ $ docker run --rm ghcr.io/sigstore/cosign/cosign:v3.1.3 verify-attestation --typ
 SBOM firmado por el pipeline
 ```
 
+## Ejercicio 6: una imagen que no construyó el pipeline
+
+Simulé que alguien con una credencial del registro (un token personal con `write:packages`) sube una imagen propia con una etiqueta que parece legítima:
+
+```text
+$ docker build --build-arg VERSION=9.9.9 -t ghcr.io/majo7-613/dyas-devsecops:sha-manual .
+$ docker push ghcr.io/majo7-613/dyas-devsecops:sha-manual
+sha-manual: digest: sha256:00190700715fe0c50e1f413194adcc478d5e217a249300206ec736eab06dad51 size: 856
+```
+
+La imagen se construyó con el mismo `Dockerfile` y el mismo código que una versión buena: el escaneo de Trivy la habría aprobado. Después pedí la reversión manual a esa etiqueta (*Actions → CD → Run workflow*, tag `sha-manual`). Falló el paso **Verificar la firma de la imagen** del job **Reversión manual** ([ejecución 40777498411](https://github.com/Majo7-613/DYAS-DevSecOps/actions/runs/40777498411/job/123130475534)):
+
+```text
+==> Descargando ghcr.io/majo7-613/dyas-devsecops:sha-manual para obtener su digest
+==> Verificando la firma de ghcr.io/majo7-613/dyas-devsecops@sha256:00190700715fe0c50e1f413194adcc478d5e217a249300206ec736eab06dad51
+Error: no signatures found
+FIRMA NO VÁLIDA: ghcr.io/majo7-613/dyas-devsecops:sha-manual no fue firmada por el workflow cd.yml de Majo7-613/DYAS-DevSecOps. No se despliega.
+##[error]Process completed with exit code 1.
+```
+
+Producción no cambió:
+
+```text
+$ curl -s http://localhost:8090/actuator/info
+{"app":{"version":"1.1.0+sha.b4e3e12"}}
+```
+
+Lo que delata a la imagen no es su contenido sino su **origen**: no la firmó `cd.yml` de este repositorio. Al terminar borré la versión `sha-manual` del paquete, como indica el taller.
+
+**Un detalle operativo:** el primer intento ([ejecución 40776124758](https://github.com/Majo7-613/DYAS-DevSecOps/actions/runs/40776124758)) quedó en cola más de 10 minutos sin ejecutarse. Había reiniciado el computador, y lo lancé un minuto antes de que el runner se reconectara a GitHub; el trabajo nunca se le asignó. Lo cancelé y lo volví a lanzar. Con un runner en una máquina personal, la disponibilidad del despliegue depende de que esa máquina, WSL y Docker Desktop estén encendidos: es otra razón para usar un servidor dedicado o la nube en un sistema real.
+
 ## SBOM
 
 Cada imagen publicada tiene su SBOM CycloneDX como artefacto (`sbom-imagen`) y como atestación firmada adjunta a la imagen. En local:
