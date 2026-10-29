@@ -45,7 +45,7 @@ $ mvn -B test -Dtest=ArquitecturaTest
 [ERROR] Tests run: 5, Failures: 1, Errors: 0, Skipped: 0, Time elapsed: 16.63 s <<< FAILURE! -- in edu.unisabana.dyas.reservas.ArquitecturaTest
 ```
 
-**Corrección:** el PR se cerró sin fusionar, así que `main` nunca tuvo la violación, y el job de build (que incluye las reglas de arquitectura) terminó en verde en las 6 ejecuciones de CD de `main` que llegaron a correr (la de #10 se canceló antes de empezar). La forma correcta de hacer el cambio es la que ya existe: Java estándar (`registradaPor == null || registradaPor.isBlank()`).
+**Corrección:** el PR se cerró sin fusionar, así que `main` nunca tuvo la violación, y el job de build (que incluye las reglas de arquitectura) terminó en verde en todas las ejecuciones de CD de `main` que llegaron a correr (la de #10 se canceló antes de empezar). La forma correcta de hacer el cambio es la que ya existe: Java estándar (`registradaPor == null || registradaPor.isBlank()`).
 
 **Lo que muestra:** las pruebas de negocio no podían detectar este problema, porque el comportamiento no cambió. Lo que cambió es una propiedad estructural (de qué depende el dominio), y eso solo lo ve una función de aptitud.
 

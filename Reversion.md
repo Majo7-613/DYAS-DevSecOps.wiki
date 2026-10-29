@@ -88,7 +88,7 @@ Tiempo de restauración medido por `dora.yml` (del despliegue fallido al siguien
 | [40606488070](https://github.com/Majo7-613/DYAS-DevSecOps/actions/runs/40606488070/job/122547158237) | `1.1.0` | `1.1.0+sha.af08e97` | `1.1.0+sha.af08e97` | ✅ (ver nota) |
 | [40606642456](https://github.com/Majo7-613/DYAS-DevSecOps/actions/runs/40606642456/job/122547675813) | `sha-b4e3e12` | `1.1.0+sha.af08e97` | **`1.1.0+sha.b4e3e12`** | ✅ |
 | [40777498411](https://github.com/Majo7-613/DYAS-DevSecOps/actions/runs/40777498411/job/123130475534) | `sha-manual` (ejercicio 6, imagen sin firma) | `1.1.0+sha.b4e3e12` | `1.1.0+sha.b4e3e12` (no se desplegó) | ❌ a propósito: firma no válida |
-| [40806029626](https://github.com/Majo7-613/DYAS-DevSecOps/actions/runs/40806029626) | `sha-af08e97` (volver a la última versión de `main`) | `1.1.0+sha.b4e3e12` | **`1.1.0+sha.af08e97`** | ✅ |
+| [40806029626](https://github.com/Majo7-613/DYAS-DevSecOps/actions/runs/40806029626) | `sha-af08e97` (volver a la que era la última versión de `main` en ese momento; después llegó #14) | `1.1.0+sha.b4e3e12` | **`1.1.0+sha.af08e97`** | ✅ |
 
 Log de la segunda:
 

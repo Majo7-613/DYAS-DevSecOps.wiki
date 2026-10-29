@@ -95,7 +95,7 @@ Lo desarrollé completo en [Arquitectura verificada](Arquitectura-verificada#una
 
 ## Métricas DORA
 
-[Ejecución de `dora.yml`](https://github.com/Majo7-613/DYAS-DevSecOps/actions/runs/40606831252) (artefacto `metricas-dora`), calculada desde el historial de `cd.yml`:
+[Ejecución de `dora.yml`](https://github.com/Majo7-613/DYAS-DevSecOps/actions/runs/40606831252) (artefacto `metricas-dora`, ejecutada el 2026-10-28 a las 00:08 UTC, después del ejercicio 5 y antes de los despliegues posteriores), calculada desde el historial de `cd.yml`:
 
 ```text
 ## Métricas DORA de Majo7-613/DYAS-DevSecOps

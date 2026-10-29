@@ -28,7 +28,10 @@ Paquete público: [`ghcr.io/majo7-613/dyas-devsecops`](https://github.com/users/
 | `1.0.0`, `sha-788439c` | Primer push de `main` (versión del taller) |
 | `sha-b4e3e12` | Merge de #11 y tag `v1.1.0` |
 | `sha-8cffa0f` | Merge de #12 (ejercicio 5, la versión lenta) |
-| `1.1.0`, `sha-af08e97` | Merge de #13 (revert del ejercicio 5) |
+| `sha-af08e97` | Merge de #13 (revert del ejercicio 5) |
+| `1.1.0`, `sha-43b8bb9` | Merge de #14 (corrección del `CHANGELOG.md`), la versión que está en producción |
+
+La etiqueta `1.1.0` la vuelve a publicar cada push a `main`, por eso hoy apunta a `sha-43b8bb9` (ver el hallazgo sobre etiquetas mutables, más abajo).
 
 Cada imagen se publica con dos etiquetas, **la versión y el SHA corto del commit**, nunca `latest`. El job **Publicar la imagen en GHCR** la construye, la vuelve a escanear con Trivy (la misma imagen que va a publicar), genera el SBOM, publica, firma el digest con cosign y adjunta el SBOM como atestación. Es el único job con `packages: write` e `id-token: write`.
 
@@ -124,18 +127,26 @@ La prueba de humo no solo verifica que el servicio responde: verifica que **la v
 
 ## Estado final de producción
 
-Después de los ejercicios, producción había quedado en `sha-b4e3e12` por la reversión manual de prueba, y la última ejecución de CD era la del ejercicio 6, que falla a propósito. Por eso el badge de CD del README se veía en rojo. Volví a desplegar la última versión de `main` con *Run workflow* y el tag `sha-af08e97` ([ejecución 40806029626](https://github.com/Majo7-613/DYAS-DevSecOps/actions/runs/40806029626)):
+Después de los ejercicios, producción había quedado en `sha-b4e3e12` por la reversión manual de prueba, y la última ejecución de CD era la del ejercicio 6, que falla a propósito. Por eso el badge de CD del README se veía en rojo. Primero volví a desplegar la última versión de `main` con *Run workflow* y el tag `sha-af08e97` ([ejecución 40806029626](https://github.com/Majo7-613/DYAS-DevSecOps/actions/runs/40806029626)).
+
+Después fusioné el [PR #14](https://github.com/Majo7-613/DYAS-DevSecOps/pull/14), que corrige el `CHANGELOG.md`. Su CD ([ejecución 40874376042](https://github.com/Majo7-613/DYAS-DevSecOps/actions/runs/40874376042)) pasó todos los jobs y desplegó la versión final ([job](https://github.com/Majo7-613/DYAS-DevSecOps/actions/runs/40874376042/job/123451519567)):
 
 ```text
-==> Firma válida: ghcr.io/majo7-613/dyas-devsecops@sha256:009ed1d160669de5e792994c05cb2bd3b3248e957aeb95ef624ab96397e925a9
-  ok  versión desplegada: {"app":{"version":"1.1.0+sha.af08e97"}}
+==> Firma válida: ghcr.io/majo7-613/dyas-devsecops@sha256:60f0cf837a41e47b4cc947b9a0c1877771e15a59f16aa0c40fb7896b4c3d1275
+...
+  ok  versión 1.1.0+sha.43b8bb9
+...
 ==> Prueba de humo superada
+...
+    ✓ 'p(95)<500' p(95)=35.51ms
+...
+    ✓ 'rate<0.01' rate=0.00%
 
 $ curl -s http://localhost:8090/actuator/info
-{"app":{"version":"1.1.0+sha.af08e97"}}
+{"app":{"version":"1.1.0+sha.43b8bb9"}}
 ```
 
-Producción corre la misma versión que `main`, y el badge de CD volvió a *passing*.
+Producción corre la misma versión que `main` (`43b8bb9`) y el badge de CD está en *passing*.
 
 ## Versión 1.1.0
 

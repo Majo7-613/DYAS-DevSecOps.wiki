@@ -60,3 +60,4 @@ El sistema es una API REST de reservas de salas de estudio (Java 21, Spring Boot
 | [#11](https://github.com/Majo7-613/DYAS-DevSecOps/pull/11) | Versión 1.1.0 y `CHANGELOG.md` | Fusionado; **primer despliegue en el runner** (`1.1.0+sha.b4e3e12`) y tag `v1.1.0` |
 | [#12](https://github.com/Majo7-613/DYAS-DevSecOps/pull/12) | Ejercicio 5: demora de 600 ms | Fusionado; el SLO falla y se revierte solo |
 | [#13](https://github.com/Majo7-613/DYAS-DevSecOps/pull/13) | `git revert` del ejercicio 5 | Fusionado; despliegue en verde |
+| [#14](https://github.com/Majo7-613/DYAS-DevSecOps/pull/14) | Corrección del `CHANGELOG.md` | Fusionado; despliegue en verde (`1.1.0+sha.43b8bb9`, versión final en producción) |
