@@ -20,7 +20,7 @@ flowchart LR
     dep -->|"si falla"| rb["reversión automática"]
 ```
 
-- **`ci.yml`** corre en cada push a una rama distinta de `main` y en cada Pull Request hacia `main`.
+- **`ci.yml`** corre en cada push a una rama distinta de `main`, en cada Pull Request hacia `main` y a mano (`workflow_dispatch`).
 - **`cd.yml`** corre en cada push a `main` y en cada tag `vX.Y.Z`. Su primer job llama a `ci.yml` completo (`workflow_call`), así que **ningún cambio se publica sin pasar los cinco controles otra vez**, aunque ya los hubiera pasado en el Pull Request. También tiene un disparador manual (`workflow_dispatch`) para la reversión.
 - **`dora.yml`** corre cada lunes o a mano y calcula las métricas DORA desde el historial de `cd.yml`.
 
@@ -30,7 +30,7 @@ Los cinco jobs son independientes (salvo *Imagen*, que espera al build) para que
 
 | Job | Qué hace, en mis palabras | Umbral que lo hace fallar | Artefacto |
 |---|---|---|---|
-| **Build, pruebas, cobertura y arquitectura** | Compila con Java 21, ejecuta primero solo `ArquitecturaTest` (para que una violación de arquitectura se vea como un paso propio y no se pierda entre 60 pruebas) y luego `mvn verify`: pruebas unitarias, pruebas de integración contra un PostgreSQL real con Testcontainers y el chequeo de JaCoCo. Escribe la cobertura del dominio en el resumen de la ejecución. | No compila, falla una prueba, falla una regla de ArchUnit o la cobertura de líneas del paquete `dominio` es menor que **80 %**. | `reportes-pruebas` (surefire, failsafe y JaCoCo) |
+| **Build, pruebas, cobertura y arquitectura** | Compila con Java 21, ejecuta primero solo `ArquitecturaTest` (para que una violación de arquitectura se vea como un paso propio y no se pierda entre las demás pruebas) y luego `mvn verify`: pruebas unitarias, pruebas de integración contra un PostgreSQL real con Testcontainers y el chequeo de JaCoCo. Escribe la cobertura del dominio en el resumen de la ejecución. | No compila, falla una prueba, falla una regla de ArchUnit o la cobertura de líneas del paquete `dominio` es menor que **80 %**. | `reportes-pruebas` (surefire, failsafe y JaCoCo) |
 | **SAST (CodeQL)** | Analiza el código fuente propio sin ejecutarlo, buscando patrones inseguros (inyección, CSRF desactivado, deserialización…). El análisis lo hace CodeQL; el umbral lo aplica `scripts/umbral-sast.sh` leyendo el SARIF y descontando las excepciones registradas. | Un hallazgo con severidad de seguridad **≥ 7.0** que no esté en `.github/codeql/excepciones-sast.txt` con su registro en `docs/seguridad.md`. | `reporte-sast` (SARIF) |
 | **SCA (dependencias con Trivy)** | Descarga las dependencias con Maven y le pasa a Trivy el `pom.xml` y la caché `~/.m2` para que identifique cada librería y versión, incluidas las transitivas, y las compare con la base de CVE. | Una vulnerabilidad **HIGH o CRITICAL con corrección disponible**. | `reporte-sca` |
 | **Secretos (Gitleaks)** | Descarga el repositorio con **todo el historial** (`fetch-depth: 0`) y Gitleaks busca llaves, tokens y contraseñas en cada commit, no solo en los archivos actuales. | **Un** secreto en cualquier commit. | `reporte-secretos` |
@@ -50,7 +50,7 @@ Los artefactos de una ejecución en verde del Pull Request [#4](https://github.c
 
 | Job | Dónde corre | Qué hace | Permisos |
 |---|---|---|---|
-| **CI** | GitHub (`ubuntu-latest`) | Los cinco jobs de arriba. | `contents: read`, `security-events: write` |
+| **CI** | GitHub (`ubuntu-latest`) | Los cinco jobs de arriba. | `contents: read`, `security-events: write`, `actions: read` |
 | **Publicar la imagen en GHCR** | GitHub (`ubuntu-latest`) | Calcula las etiquetas (versión del `pom.xml` o del tag, y `sha-<commit>`), construye, vuelve a escanear **la misma imagen que va a publicar**, genera el SBOM, publica las dos etiquetas, firma el *digest* con cosign sin llaves y adjunta el SBOM como atestación firmada. | Único job con `packages: write` e `id-token: write` |
 | **Desplegar y verificar** | Runner autohospedado `[self-hosted, linux, dyas]`, environment `produccion` | Verifica la firma, despliega **por digest** con Docker Compose, ejecuta la prueba de humo y la prueba de carga del SLO. Si algo falla, ejecuta la reversión automática y el job queda en rojo. | `contents: read`, `packages: read` |
 | **Reversión manual** | Runner autohospedado | Con *Run workflow* y un tag: valida el texto del tag, verifica la firma de esa imagen y la vuelve a desplegar con la prueba de humo. | `contents: read`, `packages: read` |
@@ -94,7 +94,7 @@ Antes de configurar GitHub ejecuté los mismos comandos que corre el pipeline, c
 
 ```text
 $ mvn -B verify
-[INFO] Tests run: 60, Failures: 0, Errors: 0, Skipped: 0          <- unitarias
+[INFO] Tests run: 60, Failures: 0, Errors: 0, Skipped: 0          <- unitarias (61 desde que agregué la regla 5)
 [INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0           <- integración (Testcontainers)
 [INFO] All coverage checks have been met.                          <- dominio: 71 de 71 líneas (100 %)
 [INFO] BUILD SUCCESS

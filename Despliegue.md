@@ -38,9 +38,9 @@ Cada imagen se publica con dos etiquetas, **la versión y el SHA corto del commi
 |---|---|
 | Nombre | `dyas-wsl` |
 | Etiquetas | `self-hosted`, `Linux`, `X64`, `dyas` |
-| Estado | Online (instalado como servicio de systemd con `svc.sh`; sigue corriendo al cerrar la terminal y al reiniciar WSL) |
+| Estado | Online. Instalado como servicio de systemd con `svc.sh`: sigue corriendo al cerrar la terminal y arranca solo cuando WSL inicia (lo comprobé después de reiniciar el computador: el servicio estaba `active (running)` al abrir WSL). Para que despliegue también tiene que estar abierto Docker Desktop. |
 | Máquina | Windows 11 con WSL2 (Ubuntu), Docker Desktop con integración WSL |
-| Usuario | `majoa` (grupo `docker`) |
+| Usuario | `majoa`, mi usuario de WSL (grupos `docker` y `sudo`; ver el riesgo aceptado en la [reflexión](Reflexion-final), pregunta 4) |
 | Versión | 2.338.2 |
 
 El runner se conecta a GitHub hacia afuera y pregunta si hay trabajos: no hay que abrir puertos de entrada en la máquina. Los jobs que lo usan (`desplegar` y `revertir`) **solo** se ejecutan en push a `main`, en tags y con *Run workflow*, nunca en un Pull Request, y solo si la variable de repositorio `DESPLIEGUE` vale `activo`.

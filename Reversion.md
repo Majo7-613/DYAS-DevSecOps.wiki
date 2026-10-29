@@ -60,7 +60,7 @@ level=error msg="thresholds on metrics 'http_req_duration' have been crossed"
 4. El job queda **en rojo a propósito**: la versión nueva no pasó la verificación, aunque producción ya volvió a la anterior. Así el equipo se entera, y la ejecución cuenta como fallo en las métricas DORA.
 5. El código de `main` todavía tenía la demora, así que lo corregí con `git revert` en el [PR #13](https://github.com/Majo7-613/DYAS-DevSecOps/pull/13). Su [CD](https://github.com/Majo7-613/DYAS-DevSecOps/actions/runs/40604898282) desplegó `1.1.0+sha.af08e97` con p95 = 30 ms.
 
-Tiempo entre el despliegue fallido y la restauración: unos 6 minutos, casi todo el tiempo de la prueba de carga y del arranque del contenedor.
+Tiempo de restauración medido por `dora.yml` (del despliegue fallido al siguiente despliegue exitoso): **6 minutos**.
 
 ## 3. Reversión manual desde GitHub
 

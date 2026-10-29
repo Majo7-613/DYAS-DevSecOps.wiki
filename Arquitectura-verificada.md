@@ -40,6 +40,15 @@ Method <edu.unisabana.dyas.reservas.dominio.Reserva.nueva(...)> calls method
 
 El job **Imagen** se omitió (*skipped*) porque depende del build: una imagen con una arquitectura rota ni siquiera se construye.
 
+En GitHub las pruebas de negocio no llegaron a ejecutarse, porque el paso *Reglas de arquitectura* va antes y detuvo el job. Para comprobar que el comportamiento no cambió, apliqué el mismo cambio en una copia local y corrí todas las pruebas excepto `ArquitecturaTest`:
+
+```text
+$ mvn -B test -Dtest='!ArquitecturaTest' -Dsurefire.failIfNoSpecifiedTests=false
+[INFO] Tests run: 60, Failures: 0, Errors: 0, Skipped: 0      <- las 60 pruebas de negocio pasan
+$ mvn -B test -Dtest=ArquitecturaTest
+[ERROR] Tests run: 5, Failures: 1, Errors: 0, Skipped: 0 <<< FAILURE! -- in edu.unisabana.dyas.reservas.ArquitecturaTest
+```
+
 **Corrección:** el PR se cerró sin fusionar; `main` nunca tuvo la violación y sus ejecuciones siguientes están en verde. La forma correcta de hacer el cambio es la que ya existe: Java estándar (`registradaPor == null || registradaPor.isBlank()`).
 
 **Lo que muestra:** las pruebas de negocio no podían detectar este problema, porque el comportamiento no cambió. Lo que cambió es una propiedad estructural (de qué depende el dominio), y eso solo lo ve una función de aptitud.
@@ -77,7 +86,7 @@ thresholds: {
 },
 ```
 
-La carga es de 20 iteraciones por segundo durante 30 segundos: 4 de cada 5 consultan reservas del día y 1 de cada 5 crea y cancela una reserva, con los usuarios GESTOR y CONSULTA del environment. Corre en el paso **Prueba de carga del SLO (k6)** del job **Desplegar y verificar**, **contra el sistema ya desplegado en el runner**, y su resumen se publica como el artefacto **`reporte-slo`**.
+La carga es de 20 iteraciones por segundo durante 30 segundos (`constant-arrival-rate`): en promedio 4 de cada 5 iteraciones consultan reservas del día y 1 de cada 5 crea y cancela una reserva (`Math.random() < 0.2`), con los usuarios GESTOR y CONSULTA del environment. Corre en el paso **Prueba de carga del SLO (k6)** del job **Desplegar y verificar**, **contra el sistema ya desplegado en el runner**, y su resumen se publica como el artefacto **`reporte-slo`**.
 
 ### Ejecuciones contra el entorno desplegado
 

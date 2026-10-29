@@ -48,13 +48,13 @@ El sistema es una API REST de reservas de salas de estudio (Java 21, Spring Boot
 
 | Pull Request | Qué hizo | Resultado |
 |---|---|---|
-| [#4](https://github.com/Majo7-613/DYAS-DevSecOps/pull/4) | Integrantes, badges y enlace al Wiki | Fusionado; primer despliegue |
+| [#4](https://github.com/Majo7-613/DYAS-DevSecOps/pull/4) | Integrantes, badges y enlace al Wiki | Fusionado; su CD falló en Gitleaks por la rama del ejercicio 2 y no desplegó ([explicación](Controles-de-seguridad#un-efecto-que-no-esperaba-gitleaks-revisa-todas-las-ramas)) |
 | [#5](https://github.com/Majo7-613/DYAS-DevSecOps/pull/5) | Ejercicio 1: `commons-text 1.9` | Bloqueado por SCA e Imagen; cerrado |
 | [#6](https://github.com/Majo7-613/DYAS-DevSecOps/pull/6) | Ejercicio 2: llave en `application.properties` | Bloqueado por Secretos; cerrado |
 | [#7](https://github.com/Majo7-613/DYAS-DevSecOps/pull/7) | Ejercicio 3: Spring dentro del dominio | Bloqueado por ArchUnit; cerrado |
 | [#8](https://github.com/Majo7-613/DYAS-DevSecOps/pull/8) | Ejercicio 4: hallazgo de SAST sin tratar | Bloqueado por SAST; cerrado |
 | [#9](https://github.com/Majo7-613/DYAS-DevSecOps/pull/9) | Ejercicio 7: HTTP dentro del dominio | Verde con 4 reglas, rojo con la regla nueva; cerrado |
-| [#10](https://github.com/Majo7-613/DYAS-DevSecOps/pull/10) | Regla 5 de ArchUnit (`java.net`, `java.sql`) | Fusionado |
-| [#11](https://github.com/Majo7-613/DYAS-DevSecOps/pull/11) | Versión 1.1.0 y `CHANGELOG.md` | Fusionado; tag `v1.1.0` |
+| [#10](https://github.com/Majo7-613/DYAS-DevSecOps/pull/10) | Regla 5 de ArchUnit (`java.net`, `java.sql`) | Fusionado; su CD se canceló porque el de #11 lo reemplazó en la cola |
+| [#11](https://github.com/Majo7-613/DYAS-DevSecOps/pull/11) | Versión 1.1.0 y `CHANGELOG.md` | Fusionado; **primer despliegue en el runner** (`1.1.0+sha.b4e3e12`) y tag `v1.1.0` |
 | [#12](https://github.com/Majo7-613/DYAS-DevSecOps/pull/12) | Ejercicio 5: demora de 600 ms | Fusionado; el SLO falla y se revierte solo |
 | [#13](https://github.com/Majo7-613/DYAS-DevSecOps/pull/13) | `git revert` del ejercicio 5 | Fusionado; despliegue en verde |
