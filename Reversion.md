@@ -1,6 +1,6 @@
 # Reversión
 
-La reversión funciona porque las imágenes son inmutables (se despliegan por digest) y los datos viven en un volumen aparte: volver atrás es desplegar la imagen anterior, sin reconstruir nada y sin tocar PostgreSQL.
+La reversión funciona porque cada imagen publicada se conserva en GHCR y se despliega por su digest (`sha256:…`, que identifica su contenido y no cambia), y porque los datos viven en un volumen aparte: volver atrás es desplegar la imagen anterior, sin reconstruir nada y sin tocar PostgreSQL.
 
 `scripts/deploy.sh` guarda en `~/.reservas-despliegue/actual` y `~/.reservas-despliegue/anterior` la referencia de lo desplegado. `scripts/rollback.sh` sin argumentos vuelve a `anterior`; con un argumento, a esa imagen. En los dos casos termina con la prueba de humo.
 
@@ -9,8 +9,12 @@ Probé la reversión de tres formas: en local, automática (por el ejercicio 5) 
 ## 1. En local
 
 ```text
-$ scripts/deploy.sh reservas:v1 && scripts/smoke-test.sh 1.0.0-v1    -> Prueba de humo superada
-$ scripts/deploy.sh reservas:v2 && scripts/smoke-test.sh 1.0.0-v2    -> Prueba de humo superada
+$ scripts/deploy.sh reservas:v1 && scripts/smoke-test.sh 1.0.0-v1
+...
+==> Prueba de humo superada
+$ scripts/deploy.sh reservas:v2 && scripts/smoke-test.sh 1.0.0-v2
+...
+==> Prueba de humo superada
 $ cat ~/.reservas-despliegue/actual ~/.reservas-despliegue/anterior
 reservas:v2
 reservas:v1
@@ -39,11 +43,10 @@ La última prueba confirma que la prueba de humo detecta una versión equivocada
 ```text
 ==> Desplegando ghcr.io/majo7-613/dyas-devsecops:sha-8cffa0f@sha256:7ab809ffa6ad...
   ok  versión 1.1.0+sha.8cffa0f
-==> Prueba de humo superada                         <- el servicio responde, solo que lento
+==> Prueba de humo superada
     ✗ 'p(95)<500' p(95)=619.98ms
 level=error msg="thresholds on metrics 'http_req_duration' have been crossed"
-
-# Paso "Reversión automática" (if: failure())
+...
 ==> Reversión a ghcr.io/majo7-613/dyas-devsecops:sha-b4e3e12@sha256:e2cebc5ca2df...
 ==> Desplegando ghcr.io/majo7-613/dyas-devsecops:sha-b4e3e12@sha256:e2cebc5ca2df...
 ==> ghcr.io/majo7-613/dyas-devsecops:sha-b4e3e12@sha256:e2cebc5ca2df... desplegada y saludable
@@ -56,6 +59,8 @@ level=error msg="thresholds on metrics 'http_req_duration' have been crossed"
   ok  reserva cancelada
 ==> Prueba de humo superada
 ```
+
+La prueba de humo pasó porque el servicio respondía bien, solo que lento; lo detuvo la prueba de carga. Las líneas desde `==> Reversión a` son del paso *Reversión automática* (`if: failure()`).
 
 4. El job queda **en rojo a propósito**: la versión nueva no pasó la verificación, aunque producción ya volvió a la anterior. Así el equipo se entera, y la ejecución cuenta como fallo en las métricas DORA.
 5. El código de `main` todavía tenía la demora, así que lo corregí con `git revert` en el [PR #13](https://github.com/Majo7-613/DYAS-DevSecOps/pull/13). Su [CD](https://github.com/Majo7-613/DYAS-DevSecOps/actions/runs/40604898282) desplegó `1.1.0+sha.af08e97` con p95 = 30 ms.
@@ -83,7 +88,7 @@ $ curl -s http://localhost:8090/actuator/info
 {"app":{"version":"1.1.0+sha.b4e3e12"}}
 ```
 
-**Nota sobre la primera:** la reversión "a `1.1.0`" no cambió nada, porque la etiqueta `1.1.0` ya apuntaba a la imagen de `af08e97`: cada push a `main` con `<version>1.1.0</version>` la vuelve a publicar. La prueba de humo pasó, pero la versión resultante no era la que yo creía pedir. Por eso la rúbrica pide **verificar la versión resultante** y no solo que el servicio responda: con `/actuator/info` se ve exactamente qué commit quedó. La reversión se hace con la etiqueta inmutable `sha-<commit>`. Lo analizo en [Despliegue](Despliegue#hallazgo-las-etiquetas-de-versi%C3%B3n-son-mutables).
+**Nota sobre la primera:** la reversión "a `1.1.0`" no cambió nada, porque la etiqueta `1.1.0` ya apuntaba a la imagen de `af08e97`: cada push a `main` con `<version>1.1.0</version>` la vuelve a publicar. La prueba de humo pasó, pero la versión resultante no era la que yo creía pedir. Por eso la rúbrica pide **verificar la versión resultante** y no solo que el servicio responda: con `/actuator/info` se ve exactamente qué commit quedó. Por eso la reversión se pide con la etiqueta `sha-<commit>`, que siempre corresponde al mismo commit. Ojo: tampoco es inmutable del todo, porque si el mismo commit se construye dos veces (en `main` y en el tag) la etiqueta queda en la segunda build, como le pasó a `sha-b4e3e12`. Lo que no cambia nunca es el digest, y el pipeline despliega por digest después de verificar la firma. Lo analizo en [Despliegue](Despliegue#hallazgo-las-etiquetas-de-versi%C3%B3n-son-mutables).
 
 ## Procedimiento de reversión (runbook)
 

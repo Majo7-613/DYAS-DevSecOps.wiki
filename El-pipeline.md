@@ -94,23 +94,34 @@ Antes de configurar GitHub ejecuté los mismos comandos que corre el pipeline, c
 
 ```text
 $ mvn -B verify
-[INFO] Tests run: 60, Failures: 0, Errors: 0, Skipped: 0          <- unitarias (61 desde que agregué la regla 5)
-[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0           <- integración (Testcontainers)
-[INFO] All coverage checks have been met.                          <- dominio: 71 de 71 líneas (100 %)
+[INFO] Tests run: 60, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0
+[INFO] All coverage checks have been met.
 [INFO] BUILD SUCCESS
 
-$ docker compose up -d --build && docker compose ps
-reservas-app-1        reservas:local         Up (healthy)   0.0.0.0:8090->8080/tcp
-reservas-postgres-1   postgres:18.6-alpine   Up (healthy)   127.0.0.1:5433->5432/tcp
-
+$ docker compose up -d --build
+ Container reservas-postgres-1  Started
+ Container reservas-postgres-1  Healthy
+ Container reservas-app-1  Started
+$ docker inspect -f '{{.State.Health.Status}}' reservas-app-1
+healthy
 $ docker compose exec app id
 uid=10001(reservas) gid=10001(reservas) groups=10001(reservas)
 
-$ scripts/sca.sh                      ->  pom.xml: 0 vulnerabilidades
+$ scripts/sca.sh
+│ pom.xml │ pom  │        0        │
 $ scripts/escaneo-imagen.sh reservas:local
-  reservas:local (ubuntu 24.04): 0    app/app.jar: 0
-$ scripts/secretos.sh                 ->  4 commits scanned. no leaks found
-$ scripts/sbom.sh reservas:local      ->  223 componentes (85 librerías Java, 136 paquetes del sistema operativo)
+│ reservas:local (ubuntu 24.04) │ ubuntu │        0        │
+│ app/app.jar                   │  jar   │        0        │
+$ scripts/secretos.sh
+INF 4 commits scanned.
+INF no leaks found
+$ scripts/sbom.sh reservas:local
+==> SBOM en reportes/sbom-imagen.cdx.json: 223 componentes (85 librerías Java, 136 paquetes del sistema operativo)
 ```
+
+- Las 60 pruebas son las unitarias (surefire) y las 4 las de integración con Testcontainers (failsafe). Desde que agregué la regla 5 de ArchUnit son 61 unitarias.
+- La cobertura de líneas del paquete `dominio` en el reporte de JaCoCo (`target/site/jacoco/jacoco.csv`) es de 71 de 71 líneas (100 %).
+- La salida está recortada a las líneas relevantes; los archivos completos quedaron en `reportes/evidencias/` de mi copia local (`reportes/` está en `.gitignore`).
 
 Una nota práctica: la primera ejecución de `escaneo-imagen.sh` falló con `context deadline exceeded`. No era una vulnerabilidad: Trivy estaba descargando por primera vez su base de datos de Java (más de 1 GB) y agotó su tiempo límite de 5 minutos. Con la caché `trivy-cache` llena, la segunda ejecución tardó segundos. Es un buen ejemplo de por qué un job rojo hay que leerlo antes de concluir algo.

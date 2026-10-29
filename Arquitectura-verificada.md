@@ -44,7 +44,7 @@ En GitHub las pruebas de negocio no llegaron a ejecutarse, porque el paso *Regla
 
 ```text
 $ mvn -B test -Dtest='!ArquitecturaTest' -Dsurefire.failIfNoSpecifiedTests=false
-[INFO] Tests run: 60, Failures: 0, Errors: 0, Skipped: 0      <- las 60 pruebas de negocio pasan
+[INFO] Tests run: 60, Failures: 0, Errors: 0, Skipped: 0
 $ mvn -B test -Dtest=ArquitecturaTest
 [ERROR] Tests run: 5, Failures: 1, Errors: 0, Skipped: 0 <<< FAILURE! -- in edu.unisabana.dyas.reservas.ArquitecturaTest
 ```

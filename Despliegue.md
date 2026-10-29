@@ -117,6 +117,21 @@ $ curl -s http://localhost:8090/actuator/info
 
 La prueba de humo no solo verifica que el servicio responde: verifica que **la versión desplegada es la esperada**, que sin credenciales responde 401 y que el flujo principal (crear, consultar y cancelar una reserva) funciona contra la base de datos real.
 
+## Estado final de producción
+
+Después de los ejercicios, producción había quedado en `sha-b4e3e12` por la reversión manual de prueba, y la última ejecución de CD era la del ejercicio 6, que falla a propósito. Por eso el badge de CD del README se veía en rojo. Volví a desplegar la última versión de `main` con *Run workflow* y el tag `sha-af08e97` ([ejecución 40806029626](https://github.com/Majo7-613/DYAS-DevSecOps/actions/runs/40806029626)):
+
+```text
+==> Firma válida: ghcr.io/majo7-613/dyas-devsecops@sha256:009ed1d160669de5e792994c05cb2bd3b3248e957aeb95ef624ab96397e925a9
+  ok  versión desplegada: {"app":{"version":"1.1.0+sha.af08e97"}}
+==> Prueba de humo superada
+
+$ curl -s http://localhost:8090/actuator/info
+{"app":{"version":"1.1.0+sha.af08e97"}}
+```
+
+Producción corre la misma versión que `main`, y el badge de CD volvió a *passing*.
+
 ## Versión 1.1.0
 
 1. [PR #11](https://github.com/Majo7-613/DYAS-DevSecOps/pull/11): `<version>1.1.0</version>` en el `pom.xml` y [`CHANGELOG.md`](https://github.com/Majo7-613/DYAS-DevSecOps/blob/main/CHANGELOG.md).
