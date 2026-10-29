@@ -26,16 +26,12 @@ En GitHub: cualquier ejecución de `main`, por ejemplo [el job de build del CD d
 
 ### Ejecución en rojo: ejercicio 3 ([PR #7](https://github.com/Majo7-613/DYAS-DevSecOps/pull/7))
 
-Reemplacé en `Reserva.nueva(...)` la validación de `registradaPor` por `org.springframework.util.StringUtils.hasText(...)`. El código compila y las pruebas de negocio pasan (el comportamiento es idéntico), pero el job falla ([log](https://github.com/Majo7-613/DYAS-DevSecOps/actions/runs/40596541188/job/122513782833)):
+Reemplacé en `Reserva.nueva(...)` la validación de `registradaPor` por `org.springframework.util.StringUtils.hasText(...)`. El código compila y las pruebas de negocio pasan (el comportamiento es idéntico; lo comprobé, ver más abajo), pero el job falla ([log](https://github.com/Majo7-613/DYAS-DevSecOps/actions/runs/40596541188/job/122513782833)):
 
 ```text
-[ERROR] Tests run: 4, Failures: 1, Errors: 0, Skipped: 0 <<< FAILURE! -- in edu.unisabana.dyas.reservas.ArquitecturaTest
-Architecture Violation [Priority: MEDIUM] - Rule 'no classes that reside in a package '..dominio..' should depend on
-classes that reside in any package ['org.springframework..', 'jakarta.persistence..', 'org.hibernate..',
-'jakarta.validation..', 'tools.jackson..', ...], because las reglas de negocio deben poder probarse y reutilizarse
-sin Spring ni JPA' was violated (1 times):
-Method <edu.unisabana.dyas.reservas.dominio.Reserva.nueva(...)> calls method
-<org.springframework.util.StringUtils.hasText(java.lang.String)> in (Reserva.java:...)
+[ERROR] Tests run: 4, Failures: 1, Errors: 0, Skipped: 0, Time elapsed: 1.802 s <<< FAILURE! -- in edu.unisabana.dyas.reservas.ArquitecturaTest
+Architecture Violation [Priority: MEDIUM] - Rule 'no classes that reside in a package '..dominio..' should depend on classes that reside in any package ['org.springframework..', 'jakarta.persistence..', 'org.hibernate..', 'jakarta.validation..', 'tools.jackson..', 'com.fasterxml.jackson..'], because las reglas de negocio deben poder probarse y reutilizarse sin Spring ni JPA' was violated (1 times):
+Method <edu.unisabana.dyas.reservas.dominio.Reserva.nueva(java.lang.String, java.lang.String, java.time.LocalDate, java.time.LocalTime, java.time.LocalTime, java.lang.String, java.time.LocalDate)> calls method <org.springframework.util.StringUtils.hasText(java.lang.String)> in (Reserva.java:62)
 ```
 
 El job **Imagen** se omitió (*skipped*) porque depende del build: una imagen con una arquitectura rota ni siquiera se construye.
@@ -46,10 +42,10 @@ En GitHub las pruebas de negocio no llegaron a ejecutarse, porque el paso *Regla
 $ mvn -B test -Dtest='!ArquitecturaTest' -Dsurefire.failIfNoSpecifiedTests=false
 [INFO] Tests run: 60, Failures: 0, Errors: 0, Skipped: 0
 $ mvn -B test -Dtest=ArquitecturaTest
-[ERROR] Tests run: 5, Failures: 1, Errors: 0, Skipped: 0 <<< FAILURE! -- in edu.unisabana.dyas.reservas.ArquitecturaTest
+[ERROR] Tests run: 5, Failures: 1, Errors: 0, Skipped: 0, Time elapsed: 16.63 s <<< FAILURE! -- in edu.unisabana.dyas.reservas.ArquitecturaTest
 ```
 
-**Corrección:** el PR se cerró sin fusionar; `main` nunca tuvo la violación y sus ejecuciones siguientes están en verde. La forma correcta de hacer el cambio es la que ya existe: Java estándar (`registradaPor == null || registradaPor.isBlank()`).
+**Corrección:** el PR se cerró sin fusionar, así que `main` nunca tuvo la violación, y el job de build (que incluye las reglas de arquitectura) terminó en verde en las 6 ejecuciones de CD de `main` que llegaron a correr (la de #10 se canceló antes de empezar). La forma correcta de hacer el cambio es la que ya existe: Java estándar (`registradaPor == null || registradaPor.isBlank()`).
 
 **Lo que muestra:** las pruebas de negocio no podían detectar este problema, porque el comportamiento no cambió. Lo que cambió es una propiedad estructural (de qué depende el dominio), y eso solo lo ve una función de aptitud.
 
@@ -63,12 +59,14 @@ Simulé el cambio que propondría un asistente de código que no leyó `AGENTS.m
 | `8eb56b8`: agrega `dominioNoAccedeARedNiBaseDeDatos` | 5 reglas | ❌ [rojo](https://github.com/Majo7-613/DYAS-DevSecOps/actions/runs/40597970547/job/122518615243) |
 
 ```text
-[ERROR] Tests run: 5, Failures: 1, Errors: 0, Skipped: 0 <<< FAILURE! -- in edu.unisabana.dyas.reservas.ArquitecturaTest
-Method <...dominio.Reserva.salaExisteEnCatalogo(java.lang.String, java.lang.String)> calls method
-<java.net.http.HttpClient.newHttpClient()> in (Reserva.java:78)
-Method <...dominio.Reserva.salaExisteEnCatalogo(java.lang.String, java.lang.String)> calls method
-<java.net.http.HttpClient.send(...)> in (Reserva.java:79)
+[ERROR] Tests run: 5, Failures: 1, Errors: 0, Skipped: 0, Time elapsed: 2.524 s <<< FAILURE! -- in edu.unisabana.dyas.reservas.ArquitecturaTest
+Architecture Violation [Priority: MEDIUM] - Rule 'no classes that reside in a package '..dominio..' should depend on classes that reside in any package ['java.net..', 'java.sql..'], because el acceso a servicios externos y a datos va detrás de un puerto de aplicacion.puertos.salida' was violated (8 times):
+Method <edu.unisabana.dyas.reservas.dominio.Reserva.salaExisteEnCatalogo(java.lang.String, java.lang.String)> calls method <java.net.URI.create(java.lang.String)> in (Reserva.java:76)
+Method <edu.unisabana.dyas.reservas.dominio.Reserva.salaExisteEnCatalogo(java.lang.String, java.lang.String)> calls method <java.net.http.HttpClient.newHttpClient()> in (Reserva.java:78)
+...
 ```
+
+La regla encontró 8 dependencias de `Reserva` hacia `java.net`; arriba están las dos primeras.
 
 La regla 2 prohibía *frameworks*, pero el cliente HTTP viene en el JDK: el dominio quedó acoplado a la red (y a su disponibilidad y latencia) sin que nada fallara. El pipeline solo detecta lo que alguien escribió como prueba. La regla nueva llegó a `main` en el [PR #10](https://github.com/Majo7-613/DYAS-DevSecOps/pull/10), junto con la actualización de `AGENTS.md`, para que los asistentes de código también la conozcan **antes** de proponer el cambio. El diseño correcto es un puerto `CatalogoSalas` en `aplicacion.puertos.salida` con su adaptador.
 
@@ -93,37 +91,41 @@ La carga es de 20 iteraciones por segundo durante 30 segundos (`constant-arrival
 | Despliegue | p95 | Errores | Resultado | Evidencia |
 |---|---|---|---|---|
 | `1.1.0+sha.b4e3e12` (merge de #11) | 25 ms | 0 % | ✅ | [job](https://github.com/Majo7-613/DYAS-DevSecOps/actions/runs/40599218703/job/122526178365) · artefacto `reporte-slo` |
-| `1.1.0` (tag `v1.1.0`) | 26 ms | 0 % | ✅ | [job](https://github.com/Majo7-613/DYAS-DevSecOps/actions/runs/40600721038/job/122529913642) · artefacto `reporte-slo` |
+| `1.1.0+sha.b4e3e12` (tag `v1.1.0`, mismo commit construido otra vez) | 26 ms | 0 % | ✅ | [job](https://github.com/Majo7-613/DYAS-DevSecOps/actions/runs/40600721038/job/122529913642) · artefacto `reporte-slo` |
 | `1.1.0+sha.8cffa0f` (ejercicio 5, demora de 600 ms) | **620 ms** | 0 % | ❌ → reversión automática | [job](https://github.com/Majo7-613/DYAS-DevSecOps/actions/runs/40604889597/job/122543631054) · artefacto `reporte-slo` |
 | `1.1.0+sha.af08e97` (revert del ejercicio 5) | 30 ms | 0 % | ✅ | [job](https://github.com/Majo7-613/DYAS-DevSecOps/actions/runs/40604898282/job/122546153790) · artefacto `reporte-slo` |
 
-Salida del despliegue en verde más reciente:
+Salida del despliegue en verde de #13 ([job](https://github.com/Majo7-613/DYAS-DevSecOps/actions/runs/40604898282/job/122546153790)):
 
 ```text
   █ THRESHOLDS
-    checks            ✓ 'rate>0.99' rate=100.00%
-    http_req_duration ✓ 'p(95)<500' p(95)=30.41ms
-    http_req_failed   ✓ 'rate<0.01' rate=0.00%
-
+    checks
+    ✓ 'rate>0.99' rate=100.00%
+    http_req_duration
+    ✓ 'p(95)<500' p(95)=30.41ms
+    http_req_failed
+    ✓ 'rate<0.01' rate=0.00%
+  █ TOTAL RESULTS
+    checks_succeeded...: 100.00% 826 out of 826
     ✓ consulta responde 200
     ✓ crear responde 201 o 409
     ✓ cancelar responde 200
-    checks_succeeded...: 100.00% 826 out of 826
-    http_reqs..........: 826    26.6/s
-    iterations.........: 600    19.3/s
+    http_req_failed................: 0.00%  0 out of 826
+    http_reqs......................: 826    26.599329/s
+    iterations.....................: 600    19.321547/s
 ```
 
-Salida del ejercicio 5 (SLO incumplido):
+Salida del ejercicio 5, SLO incumplido ([job](https://github.com/Majo7-613/DYAS-DevSecOps/actions/runs/40604889597/job/122543631054)):
 
 ```text
     ✗ 'p(95)<500' p(95)=619.98ms
-    http_req_duration: avg=456.44ms min=9.23ms med=610.23ms max=1.67s p(90)=616.25ms p(95)=619.98ms
-level=error msg="thresholds on metrics 'http_req_duration' have been crossed"
+    http_req_duration..............: avg=456.44ms min=9.23ms   med=610.23ms max=1.67s    p(90)=616.25ms p(95)=619.98ms
+time="2026-10-27T23:57:40Z" level=error msg="thresholds on metrics 'http_req_duration' have been crossed"
 ```
 
 Lo interesante del ejercicio 5 es que **ninguna prueba ni ningún control de seguridad lo detectó**: el [PR #12](https://github.com/Majo7-613/DYAS-DevSecOps/pull/12) tuvo los cinco checks en verde. La prueba de humo también pasó, porque el servicio respondía bien, solo que lento. El único control que mide el atributo de rendimiento es la prueba de carga contra el entorno real. El detalle de la reversión está en [Reversión](Reversion).
 
-En local, antes de configurar GitHub, la misma prueba dio p95 = 37 ms.
+En local, antes de configurar GitHub, la misma prueba dio p95 = 37,22 ms (`scripts/slo.sh` contra `docker compose`).
 
 ## Trazabilidad
 

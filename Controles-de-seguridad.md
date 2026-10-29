@@ -13,17 +13,21 @@ Los cuatro controles corren en cada Pull Request y en cada push a `main`, y cada
 
 **Cambio:** agregar `org.apache.commons:commons-text:1.9` al `pom.xml`.
 
-**Falla:** [SCA (dependencias con Trivy)](https://github.com/Majo7-613/DYAS-DevSecOps/actions/runs/40596528070/job/122513741061) e [Imagen Docker y escaneo (Trivy)](https://github.com/Majo7-613/DYAS-DevSecOps/actions/runs/40596528070/job/122514319494).
+**Falla:** SCA (dependencias con Trivy) e Imagen Docker y escaneo (Trivy).
+
+SCA ([job](https://github.com/Majo7-613/DYAS-DevSecOps/actions/runs/40596528070/job/122513741061)):
 
 ```text
-# SCA
 Total: 1 (HIGH: 0, CRITICAL: 1)
-│ org.apache.commons:commons-text │ CVE-2022-42889 │ CRITICAL │ fixed │ 1.9 │ 1.10.0 │ apache-commons-text: variable interpolation RCE │
+│ org.apache.commons:commons-text │ CVE-2022-42889 │ CRITICAL │ fixed  │ 1.9               │ 1.10.0        │ apache-commons-text: variable interpolation RCE │
+```
 
-# Imagen
-│ app/app.jar │ jar │ 1 │
+Imagen ([job](https://github.com/Majo7-613/DYAS-DevSecOps/actions/runs/40596528070/job/122514319494)):
+
+```text
+│ app/app.jar                │  jar   │        1        │
 Total: 1 (CRITICAL: 1)
-│ org.apache.commons:commons-text (app.jar) │ CVE-2022-42889 │ CRITICAL │ fixed │ 1.9 │ 1.10.0 │ ... │
+│ org.apache.commons:commons-text (app.jar) │ CVE-2022-42889 │ CRITICAL │ fixed  │ 1.9               │ 1.10.0        │ apache-commons-text: variable interpolation RCE │
 ```
 
 **Explicación del hallazgo:** [CVE-2022-42889](https://nvd.nist.gov/vuln/detail/CVE-2022-42889) (*Text4Shell*). `StringSubstitutor` de commons-text 1.5–1.9 interpreta por defecto prefijos como `${script:...}`, `${dns:...}` y `${url:...}`; si un texto que controla un usuario llega a esa interpolación, el atacante puede **ejecutar código en el servidor**. La versión 1.10.0 desactiva esos prefijos por defecto. Como hay corrección disponible y la severidad es CRITICAL, supera los umbrales de los dos controles.
@@ -42,8 +46,10 @@ Total: 1 (CRITICAL: 1)
 RuleID:      generic-api-key
 File:        src/main/resources/application.properties
 Commit:      d38a3bec36ffbf42bfe7848834a6a4965740b2e6
-INF 18 commits scanned.
-WRN leaks found: 1
+...
+10:51PM INF 18 commits scanned.
+...
+10:51PM WRN leaks found: 1
 ```
 
 **El secreto sigue en el historial:** en el commit `55e9982` borré la línea, así que el archivo de la rama quedó idéntico al de `main`. Gitleaks **siguió fallando** y señalando el commit anterior, `d38a3be` (log de arriba). Borrar la línea no elimina el secreto: cualquiera que clone el repositorio puede verlo con `git show d38a3be`. Con una llave real habría que **rotarla** (invalidarla en el proveedor y generar otra) y, si se quiere limpiar el repositorio, reescribir el historial (`git filter-repo`) y forzar el push, lo que también obliga a todos a volver a clonar.

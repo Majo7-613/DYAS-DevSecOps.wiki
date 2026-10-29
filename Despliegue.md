@@ -77,15 +77,17 @@ Una precaución que tomé: antes de activar `DESPLIEGUE` apagué el stack local 
 
 [CD del merge de #11, ejecución 40599218703](https://github.com/Majo7-613/DYAS-DevSecOps/actions/runs/40599218703):
 
-```text
-CI / Build, pruebas, cobertura y arquitectura   ✓
-CI / SAST (CodeQL)                               ✓
-CI / SCA (dependencias con Trivy)                ✓
-CI / Secretos (Gitleaks)                         ✓
-CI / Imagen Docker y escaneo (Trivy)             ✓
-Publicar la imagen en GHCR                       ✓
-Desplegar y verificar                            ✓   (runner dyas-wsl)
-```
+| Job | Resultado |
+|---|---|
+| [CI / Build, pruebas, cobertura y arquitectura](https://github.com/Majo7-613/DYAS-DevSecOps/actions/runs/40599218703/job/122525238671) | ✅ success |
+| [CI / SAST (CodeQL)](https://github.com/Majo7-613/DYAS-DevSecOps/actions/runs/40599218703/job/122525239173) | ✅ success |
+| [CI / SCA (dependencias con Trivy)](https://github.com/Majo7-613/DYAS-DevSecOps/actions/runs/40599218703/job/122525292610) | ✅ success |
+| [CI / Secretos (Gitleaks)](https://github.com/Majo7-613/DYAS-DevSecOps/actions/runs/40599218703/job/122525236258) | ✅ success |
+| [CI / Imagen Docker y escaneo (Trivy)](https://github.com/Majo7-613/DYAS-DevSecOps/actions/runs/40599218703/job/122525239389) | ✅ success |
+| [Publicar la imagen en GHCR](https://github.com/Majo7-613/DYAS-DevSecOps/actions/runs/40599218703/job/122525316535) | ✅ success |
+| [Desplegar y verificar](https://github.com/Majo7-613/DYAS-DevSecOps/actions/runs/40599218703/job/122526178365) (runner `dyas-wsl`) | ✅ success |
+
+Esta ejecución es el segundo intento: el primero falló en Gitleaks por la rama del ejercicio 2, y lo volví a ejecutar después de borrarla (ver [Controles de seguridad](Controles-de-seguridad#un-efecto-que-no-esperaba-gitleaks-revisa-todas-las-ramas)).
 
 Log del job [Desplegar y verificar](https://github.com/Majo7-613/DYAS-DevSecOps/actions/runs/40599218703/job/122526178365):
 
@@ -103,8 +105,11 @@ Log del job [Desplegar y verificar](https://github.com/Majo7-613/DYAS-DevSecOps/
   ok  reserva consultada
   ok  reserva cancelada
 ==> Prueba de humo superada
+...
     ✓ 'rate>0.99' rate=100.00%
+...
     ✓ 'p(95)<500' p(95)=25ms
+...
     ✓ 'rate<0.01' rate=0.00%
 ```
 

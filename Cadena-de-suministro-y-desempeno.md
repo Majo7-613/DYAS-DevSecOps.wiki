@@ -13,18 +13,22 @@ En cada despliegue y en cada reversión manual el log muestra `==> Firma válida
 ```text
 $ export GITHUB_REPOSITORY=Majo7-613/DYAS-DevSecOps
 $ scripts/verificar-firma.sh ghcr.io/majo7-613/dyas-devsecops:sha-af08e97
-==> Firma válida: ghcr.io/majo7-613/dyas-devsecops@sha256:009ed1d16066...
-ghcr.io/majo7-613/dyas-devsecops:sha-af08e97@sha256:009ed1d16066...
+...
+  - The code-signing certificate was verified using trusted certificate authority certificates
+==> Firma válida: ghcr.io/majo7-613/dyas-devsecops@sha256:009ed1d160669de5e792994c05cb2bd3b3248e957aeb95ef624ab96397e925a9
+ghcr.io/majo7-613/dyas-devsecops:sha-af08e97@sha256:009ed1d160669de5e792994c05cb2bd3b3248e957aeb95ef624ab96397e925a9
 ```
 
 La misma imagen, verificada como si debiera venir del repositorio del profesor:
 
 ```text
 $ GITHUB_REPOSITORY=CesarAVegaF312/DYAS-DevSecOps scripts/verificar-firma.sh ghcr.io/majo7-613/dyas-devsecops:sha-af08e97
+...
+failed to verify certificate identity: no matching CertificateIdentity found, last error: expected SAN value to match regex "^https://github\.com/CesarAVegaF312/DYAS-DevSecOps/\.github/workflows/cd\.yml@refs/(heads/main|tags/v[0-9]+\.[0-9]+\.[0-9]+)$", got "https://github.com/Majo7-613/DYAS-DevSecOps/.github/workflows/cd.yml@refs/heads/main"
 FIRMA NO VÁLIDA: ghcr.io/majo7-613/dyas-devsecops:sha-af08e97 no fue firmada por el workflow cd.yml de CesarAVegaF312/DYAS-DevSecOps. No se despliega.
 ```
 
-La imagen está firmada, pero **no por quien se esperaba**. La verificación no pregunta "¿tiene firma?", sino "¿la firmó mi pipeline?".
+La imagen está firmada, pero **no por quien se esperaba**. El mensaje de cosign muestra la identidad real que quedó en el certificado: `https://github.com/Majo7-613/DYAS-DevSecOps/.github/workflows/cd.yml@refs/heads/main`, es decir, el workflow `cd.yml` de mi repositorio ejecutado desde `main`. La verificación no pregunta "¿tiene firma?", sino "¿la firmó mi pipeline?".
 
 ### SBOM firmado
 
@@ -33,6 +37,8 @@ $ docker run --rm ghcr.io/sigstore/cosign/cosign:v3.1.3 verify-attestation --typ
     --certificate-identity-regexp "^https://github\.com/Majo7-613/DYAS-DevSecOps/" \
     --certificate-oidc-issuer https://token.actions.githubusercontent.com \
     ghcr.io/majo7-613/dyas-devsecops:sha-af08e97 > /dev/null && echo "SBOM firmado por el pipeline"
+Verification for ghcr.io/majo7-613/dyas-devsecops:sha-af08e97 --
+The following checks were performed on each of these signatures:
   - The cosign claims were validated
   - Existence of the claims in the transparency log was verified offline
   - The code-signing certificate was verified using trusted certificate authority certificates

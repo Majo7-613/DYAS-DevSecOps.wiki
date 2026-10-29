@@ -86,7 +86,7 @@ Ruleset **`proteger-main`** (*Settings → Rules → Rulesets*), estado **Active
 | Restrict deletions | Activo |
 | Bypass | Rol *Repository admin*, solo en modo **Pull request** |
 
-**Por qué hay un bypass:** soy la única integrante, y GitHub no permite aprobar un Pull Request propio. Sin bypass, ningún cambio podría llegar a `main`. Lo configuré en modo *pull request*: puedo fusionar un PR sin la aprobación de otra persona, pero **no puedo hacer push directo a `main`**, y la regla de force push y de borrado sigue aplicando. Además adopté como regla de trabajo fusionar solo cuando los cinco checks estaban en verde. En un equipo de dos o más personas, el bypass se quitaría.
+**Por qué hay un bypass:** soy la única integrante, y GitHub no permite aprobar un Pull Request propio. Sin bypass, ningún cambio podría llegar a `main`. Lo configuré en modo *pull request*: puedo fusionar un PR sin la aprobación de otra persona, pero el bypass no sirve para hacer push directo a `main`. La API de GitHub lo confirma para mi cuenta: el ruleset responde `current_user_can_bypass: pull_requests_only`. Además adopté como regla de trabajo fusionar solo cuando los cinco checks estaban en verde: así fue en los cinco PRs fusionados (#4, #10, #11, #12 y #13; sus checks están en cada PR). En un equipo de dos o más personas, el bypass se quitaría.
 
 ## Ejecución en local
 
@@ -124,4 +124,4 @@ $ scripts/sbom.sh reservas:local
 - La cobertura de líneas del paquete `dominio` en el reporte de JaCoCo (`target/site/jacoco/jacoco.csv`) es de 71 de 71 líneas (100 %).
 - La salida está recortada a las líneas relevantes; los archivos completos quedaron en `reportes/evidencias/` de mi copia local (`reportes/` está en `.gitignore`).
 
-Una nota práctica: la primera ejecución de `escaneo-imagen.sh` falló con `context deadline exceeded`. No era una vulnerabilidad: Trivy estaba descargando por primera vez su base de datos de Java (más de 1 GB) y agotó su tiempo límite de 5 minutos. Con la caché `trivy-cache` llena, la segunda ejecución tardó segundos. Es un buen ejemplo de por qué un job rojo hay que leerlo antes de concluir algo.
+Una nota práctica: la primera ejecución de `escaneo-imagen.sh` falló con `context deadline exceeded`. No era una vulnerabilidad: Trivy estaba descargando por primera vez su base de datos de Java (el contenedor llevaba 1,1 GB descargados según `docker stats`) y agotó su tiempo límite, que por defecto es de 5 minutos. Con la caché `trivy-cache` ya llena, la segunda ejecución terminó sin errores y con 0 vulnerabilidades. Es un buen ejemplo de por qué un job rojo hay que leerlo antes de concluir algo.

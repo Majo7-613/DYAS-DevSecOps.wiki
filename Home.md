@@ -34,7 +34,7 @@ El sistema es una API REST de reservas de salas de estudio (Java 21, Spring Boot
 | Firma, SBOM, ejercicios 6 y 7 y métricas DORA (opcional) | ✅ | [Cadena de suministro y desempeño](Cadena-de-suministro-y-desempeno) |
 | Reflexión final (conectada con AsisTec) | ✅ | [Reflexión final](Reflexion-final) |
 
-> **Sobre la evidencia:** los logs de este Wiki están recortados a las líneas relevantes (`...` marca lo que se omitió, y en algunas tablas de Trivy se acortaron los espacios). El log completo está en el enlace a la ejecución de GitHub Actions que acompaña cada bloque.
+> **Sobre la evidencia:** los logs de este Wiki están recortados a las líneas relevantes (`...` marca lo que se omitió). Los bloques que vienen de GitHub Actions llevan al lado el enlace a la ejecución, donde está el log completo. Los que no tienen enlace son ejecuciones en mi computador, y así lo indica el texto que los acompaña.
 
 ## Páginas
 

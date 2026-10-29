@@ -54,7 +54,7 @@ Y hay un caso que Gitleaks **no** detectó, igual que mi primera llave del ejerc
 | SCA (dependencias) | HIGH o CRITICAL **con corrección** |
 | Imagen | Solo CRITICAL **con corrección** |
 
-La razón es el **control que tenemos sobre cada cosa**. Las dependencias las elegimos nosotros en el `pom.xml`: si una tiene un HIGH corregido, subir la versión está en nuestras manos y suele ser inmediato (H-03 y H-04 se corrigieron fijando `tomcat.version` y `jackson-bom.version`). Los paquetes del sistema operativo, en cambio, vienen en la imagen base (`eclipse-temurin` sobre Ubuntu 24.04), y cuándo se publica una versión de esa imagen con la corrección no depende de nosotros. Un umbral más estricto en la imagen podría bloquear despliegues por algo que no podemos arreglar ese día. Además, gran parte de esos paquetes son del sistema operativo y no de la aplicación.
+La razón es el **control que tenemos sobre cada cosa**. Las dependencias las elegimos nosotros en el `pom.xml`: si una tiene un HIGH corregido, subir la versión está en nuestras manos y suele ser inmediato (H-03 y H-04 se corrigieron fijando `tomcat.version` y `jackson-bom.version`). Los paquetes del sistema operativo, en cambio, vienen en la imagen base (`eclipse-temurin` sobre Ubuntu 24.04), y cuándo se publica una versión de esa imagen con la corrección no depende de nosotros. Un umbral más estricto en la imagen podría bloquear despliegues por algo que no podemos arreglar ese día.
 
 El reporte completo de la imagen de este taller (`reportes/trivy-imagen.json`, todas las severidades) lo muestra: **0 CRITICAL, 0 HIGH, 27 MEDIUM y 4 LOW**, y las 31 sin corrección publicada (estado `affected`), todas en paquetes de Ubuntu. Es el hallazgo H-05 de `docs/seguridad.md`. Con el umbral actual no bloquean, y con cualquier umbral "con corrección" tampoco, porque no hay versión que las corrija.
 
@@ -62,7 +62,7 @@ Las dos tienen **"con corrección"** por la misma lógica: un gate que falla por
 
 **¿Lo endurecería?** Sí, en dos pasos:
 
-1. **Reducir la superficie antes de endurecer el umbral.** Con una imagen *distroless* o Alpine quedan muchos menos paquetes del sistema, y por lo tanto menos vulnerabilidades posibles. Hoy la imagen de este taller ya no tiene HIGH, así que **subir el umbral de la imagen a HIGH con corrección no bloquearía nada ahora** y sí protegería en el futuro: lo endurecería.
+1. **Reducir la superficie antes de endurecer el umbral.** Con una imagen *distroless* o Alpine quedan muchos menos paquetes del sistema, y por lo tanto menos vulnerabilidades posibles. Según ese reporte, la imagen de este taller no tiene HIGH, así que **subir el umbral de la imagen a HIGH con corrección no bloquearía nada ahora** y sí protegería en el futuro: lo endurecería.
 2. **Que el escaneo no dependa del momento de construir.** Con el SBOM de cada imagen y `trivy sbom` en un workflow programado se detectan CVE publicados **después** de desplegar, sin reconstruir. Eso aporta más que un umbral más estricto en el momento del build.
 
 En AsisTec lo endurecería más que aquí, porque guarda datos personales (la tabla de usuarios guarda nombre y correo institucional, y cada solicitud guarda la ubicación completa: sede, edificio, salón y equipo). Además, a diferencia de este servicio de reservas, en un uso real el docente escanea el QR desde su celular o su navegador, así que el backend tendría que quedar accesible desde la red de la universidad. Su punto de partida es bueno: el `Dockerfile` ya usa una imagen *slim* con versión fija (`node:22.22-bookworm-slim`), multi-etapa, sin dependencias de desarrollo, con el usuario `node` sin privilegios y con `HEALTHCHECK`. El siguiente paso sería una imagen *distroless* de Node, que no trae shell ni gestor de paquetes, y un umbral HIGH para la imagen.
@@ -81,10 +81,14 @@ Mitigaciones que quedaron aplicadas:
 | Mínimo privilegio en el token | `desplegar` tiene `contents: read` y `packages: read`; no puede publicar imágenes ni escribir en el repositorio. |
 | El runner no necesita puertos de entrada | El runner se conecta hacia afuera y pregunta por trabajos; no hay que abrir ningún puerto para que GitHub llegue a la máquina. PostgreSQL solo escucha en `127.0.0.1`. |
 | El runner no despliega cualquier cosa | Verifica la firma: solo imágenes construidas por `cd.yml` de este repositorio (comprobado en el ejercicio 6). |
-| El runner está separado de Windows | Corre dentro de WSL2 (una máquina virtual ligera), en su propia carpeta (`~/actions-runner-dyas`). |
 | Contribuidores externos | *Settings → Actions → General*: **Require approval for all external contributors** (`approval_policy: all_external_contributors`). |
 
-Riesgos que **acepto** y anoto: el runner corre con mi usuario de WSL, que pertenece a los grupos `docker` y `sudo`. Pertenecer a `docker` ya equivale a ser root dentro de WSL. No es un usuario dedicado sin privilegios, como recomienda el paso 9 del taller. Para un taller en mi computador es razonable; en un servidor real crearía un usuario solo para el runner, usaría Docker *rootless*, un runner efímero (`--ephemeral`, uno nuevo por job) y una máquina dedicada solo a desplegar.
+Riesgos que **acepto** y anoto:
+
+- El runner corre con mi usuario de WSL, que pertenece a los grupos `docker` y `sudo`. `sudo` pide contraseña (lo comprobé: `sudo: a password is required`), pero pertenecer a `docker` ya equivale a ser root dentro de WSL.
+- WSL2 **no aísla** el runner de Windows: desde WSL se puede leer el disco de Windows en `/mnt/c`. Se nota incluso en los logs del runner, que al buscar `git` intenta revisar rutas como `/mnt/c/Windows/system32/...`. Un job malicioso tendría acceso a mis archivos de Windows.
+
+El usuario del runner no es un usuario dedicado sin privilegios, como recomienda el paso 9 del taller. Para un taller en mi computador lo acepto; en un servidor real crearía un usuario solo para el runner, usaría Docker *rootless*, un runner efímero (`--ephemeral`, uno nuevo por job) y una máquina dedicada solo a desplegar, sin archivos personales.
 
 **En AsisTec** el riesgo es mayor que aquí, porque el repositorio es público y el equipo tiene cuatro integrantes: cada cuenta con permiso de escritura es una cuenta más que, si se compromete, puede cambiar un workflow. Si desplegamos en la máquina de un integrante, aplicaría las mismas mitigaciones y además: el ruleset de `main` con aprobación de **otra persona** (algo que yo no pude aprovechar por ser la única integrante de este taller), los jobs del runner solo en `main` y en tags, y el environment con *Required reviewers*. Otra opción es desplegar en la nube desde un job en `ubuntu-latest`, sin runner propio, y documentarlo en un ADR (ya tenemos ADR-001 a ADR-007; sería el ADR-008).
 
